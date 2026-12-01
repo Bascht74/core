@@ -412,6 +412,8 @@ class LightEntity(ToggleEntity, cached_properties=CACHED_PROPERTIES_WITH_ATTR_):
         """Start raising the brightness until stopped or at the maximum.
 
         A light which is off is turned on, starting at its lowest brightness.
+        A running move ends with brightness_stop, a move in the other direction,
+        turn_on or turn_off.
         sweep_time is the time in seconds to cross the full brightness range,
         None selects the default of the device.
         """
@@ -425,6 +427,8 @@ class LightEntity(ToggleEntity, cached_properties=CACHED_PROPERTIES_WITH_ATTR_):
         """Start lowering the brightness until stopped or at the minimum.
 
         The light is never turned off, and a light which is off stays off.
+        A running move ends with brightness_stop, a move in the other direction,
+        turn_on or turn_off.
         sweep_time is the time in seconds to cross the full brightness range,
         None selects the default of the device.
         """

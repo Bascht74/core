@@ -21,13 +21,7 @@ from homeassistant.components.light import (
     LightService,
     LightServiceArgument,
 )
-from homeassistant.const import (
-    STATE_OFF,
-    STATE_ON,
-    STATE_UNAVAILABLE,
-    Platform,
-    TargetKey,
-)
+from homeassistant.const import STATE_OFF, STATE_ON, Platform, TargetKey
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 
@@ -240,11 +234,15 @@ async def test_brightness_down_keeps_light_off(
     hass: HomeAssistant, freezer: FrozenDateTimeFactory
 ) -> None:
     """Test lowering the brightness of a light which is off does nothing."""
+    await _call(hass, LightService.TURN_ON, brightness=100)
     await _call(hass, LightService.TURN_OFF)
 
     await _call(hass, LightService.BRIGHTNESS_DOWN)
     await _wait(hass, freezer, 1)
     assert hass.states.get(ENTITY_MOVE_LIGHT).state == STATE_OFF
+
+    await _call(hass, LightService.TURN_ON)
+    assert _brightness(hass) == 100
 
 
 async def test_brightness_direction_change(
@@ -259,12 +257,17 @@ async def test_brightness_direction_change(
     await _wait(hass, freezer, 1)
     assert _brightness(hass) == 126
 
+    # Nothing keeps moving: one stop ends the only running move
+    await _call(hass, LightService.BRIGHTNESS_STOP)
+    await _wait(hass, freezer, 1)
+    assert _brightness(hass) == 126
+
 
 @pytest.mark.parametrize(
-    ("service", "data"),
+    ("service", "data", "brightness"),
     [
-        (LightService.TURN_ON, {LightServiceArgument.BRIGHTNESS: 80}),
-        (LightService.TURN_OFF, {}),
+        (LightService.TURN_ON, {LightServiceArgument.BRIGHTNESS: 80}, 80),
+        (LightService.TURN_OFF, {}, 100),
     ],
 )
 async def test_turn_on_and_off_end_brightness_move(
@@ -272,15 +275,17 @@ async def test_turn_on_and_off_end_brightness_move(
     freezer: FrozenDateTimeFactory,
     service: LightService,
     data: dict[str, int],
+    brightness: int,
 ) -> None:
     """Test turning the light on or off ends a running brightness move."""
     await _call(hass, LightService.TURN_ON, brightness=100)
     await _call(hass, LightService.BRIGHTNESS_UP)
 
     await _call(hass, service, **data)
-    state_after_call = hass.states.get(ENTITY_MOVE_LIGHT)
     await _wait(hass, freezer, 2)
-    assert hass.states.get(ENTITY_MOVE_LIGHT) == state_after_call
+
+    await _call(hass, LightService.TURN_ON)
+    assert _brightness(hass) == brightness
 
 
 async def test_remove_ends_brightness_move(
@@ -289,6 +294,8 @@ async def test_remove_ends_brightness_move(
     """Test removing the light ends a running brightness move."""
     await _call(hass, LightService.BRIGHTNESS_UP)
 
-    await hass.data[LIGHT_DOMAIN].get_entity(ENTITY_MOVE_LIGHT).async_remove()
+    entity = hass.data[LIGHT_DOMAIN].get_entity(ENTITY_MOVE_LIGHT)
+    await entity.async_remove()
+    brightness = entity.brightness
     await _wait(hass, freezer, 1)
-    assert hass.states.get(ENTITY_MOVE_LIGHT).state == STATE_UNAVAILABLE
+    assert entity.brightness == brightness

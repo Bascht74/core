@@ -52,7 +52,7 @@ class LightEntityFeature(IntFlag):
     EFFECT = 4
     FLASH = 8
     TRANSITION = 32
-    BRIGHTNESS_MOVE = 128
+    BRIGHTNESS_MOVE = 256
 
 
 class ColorMode(StrEnum):
