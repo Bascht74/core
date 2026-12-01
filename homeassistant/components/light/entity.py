@@ -407,3 +407,37 @@ class LightEntity(ToggleEntity, cached_properties=CACHED_PROPERTIES_WITH_ATTR_):
 
         params = process_turn_off_params(self.hass, self, kwargs)
         await self.async_turn_off(**filter_turn_off_params(self, params))
+
+    def brightness_up(self, sweep_time: float | None = None) -> None:
+        """Start raising the brightness until stopped or at the maximum.
+
+        A light which is off is turned on, starting at its lowest brightness.
+        sweep_time is the time in seconds to cross the full brightness range,
+        None selects the default of the device.
+        """
+        raise NotImplementedError
+
+    async def async_brightness_up(self, sweep_time: float | None = None) -> None:
+        """Start raising the brightness until stopped or at the maximum."""
+        await self.hass.async_add_executor_job(self.brightness_up, sweep_time)
+
+    def brightness_down(self, sweep_time: float | None = None) -> None:
+        """Start lowering the brightness until stopped or at the minimum.
+
+        The light is never turned off, and a light which is off stays off.
+        sweep_time is the time in seconds to cross the full brightness range,
+        None selects the default of the device.
+        """
+        raise NotImplementedError
+
+    async def async_brightness_down(self, sweep_time: float | None = None) -> None:
+        """Start lowering the brightness until stopped or at the minimum."""
+        await self.hass.async_add_executor_job(self.brightness_down, sweep_time)
+
+    def brightness_stop(self) -> None:
+        """Stop raising or lowering the brightness."""
+        raise NotImplementedError
+
+    async def async_brightness_stop(self) -> None:
+        """Stop raising or lowering the brightness."""
+        await self.hass.async_add_executor_job(self.brightness_stop)

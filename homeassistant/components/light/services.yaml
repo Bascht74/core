@@ -325,3 +325,33 @@ toggle:
         white: *white
         profile: *profile
         flash: *flash
+
+brightness_up:
+  target:
+    entity:
+      domain: light
+      supported_features:
+        - light.LightEntityFeature.BRIGHTNESS_MOVE
+  fields:
+    sweep_time: &sweep_time
+      selector:
+        number:
+          min: 1
+          max: 300
+          unit_of_measurement: seconds
+
+brightness_down:
+  target:
+    entity:
+      domain: light
+      supported_features:
+        - light.LightEntityFeature.BRIGHTNESS_MOVE
+  fields:
+    sweep_time: *sweep_time
+
+brightness_stop:
+  target:
+    entity:
+      domain: light
+      supported_features:
+        - light.LightEntityFeature.BRIGHTNESS_MOVE

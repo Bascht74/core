@@ -27,6 +27,15 @@
     }
   },
   "services": {
+    "brightness_down": {
+      "service": "mdi:brightness-5"
+    },
+    "brightness_stop": {
+      "service": "mdi:stop"
+    },
+    "brightness_up": {
+      "service": "mdi:brightness-7"
+    },
     "toggle": {
       "service": "mdi:lightbulb"
     },

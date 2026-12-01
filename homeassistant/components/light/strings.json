@@ -29,6 +29,8 @@
     "field_rgbw_color_name": "RGBW-color",
     "field_rgbww_color_description": "The color in RGBWW format. A list of five integers between 0 and 255 representing the values of red, green, blue, cold white, and warm white.",
     "field_rgbww_color_name": "RGBWW-color",
+    "field_sweep_time_description": "Time it takes to go through the whole brightness range. If not set, the light uses its own speed.",
+    "field_sweep_time_name": "Sweep time",
     "field_transition_description": "Duration it takes to get to next state.",
     "field_transition_name": "Transition",
     "field_white_description": "Set the light to white mode.",
@@ -334,6 +336,30 @@
     }
   },
   "services": {
+    "brightness_down": {
+      "description": "Starts lowering the brightness of one or more lights until stopped or at the minimum. Does not turn lights off.",
+      "fields": {
+        "sweep_time": {
+          "description": "[%key:component::light::common::field_sweep_time_description%]",
+          "name": "[%key:component::light::common::field_sweep_time_name%]"
+        }
+      },
+      "name": "Start dimming light down"
+    },
+    "brightness_stop": {
+      "description": "Stops raising or lowering the brightness of one or more lights.",
+      "name": "Stop dimming light"
+    },
+    "brightness_up": {
+      "description": "Starts raising the brightness of one or more lights until stopped or at the maximum. Turns lights on if they are off.",
+      "fields": {
+        "sweep_time": {
+          "description": "[%key:component::light::common::field_sweep_time_description%]",
+          "name": "[%key:component::light::common::field_sweep_time_name%]"
+        }
+      },
+      "name": "Start dimming light up"
+    },
     "toggle": {
       "description": "Toggles one or more lights, from on to off, or off to on, based on their current state.",
       "fields": {

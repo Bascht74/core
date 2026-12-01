@@ -2025,6 +2025,26 @@ _INHERITANCE_MATCH: dict[str, list[ClassTypeHintMatch]] = {
                     mandatory=True,
                 ),
                 TypeHintMatch(
+                    function_name="brightness_up",
+                    arg_types={1: "float | None"},
+                    return_type=None,
+                    has_async_counterpart=True,
+                    mandatory=True,
+                ),
+                TypeHintMatch(
+                    function_name="brightness_down",
+                    arg_types={1: "float | None"},
+                    return_type=None,
+                    has_async_counterpart=True,
+                    mandatory=True,
+                ),
+                TypeHintMatch(
+                    function_name="brightness_stop",
+                    return_type=None,
+                    has_async_counterpart=True,
+                    mandatory=True,
+                ),
+                TypeHintMatch(
                     function_name="turn_on",
                     named_arg_types={
                         "brightness": "int | None",

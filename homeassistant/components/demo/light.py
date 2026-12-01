@@ -1,5 +1,6 @@
 """Demo light platform that implements lights."""
 
+from datetime import datetime, timedelta
 import random
 from typing import Any, override
 
@@ -13,9 +14,10 @@ from homeassistant.components.light import (
     LightServiceArgument,
 )
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
 
 from . import DOMAIN
 
@@ -27,6 +29,9 @@ LIGHT_TEMPS = [4166, 2631]
 
 SUPPORT_DEMO = {ColorMode.HS, ColorMode.COLOR_TEMP}
 SUPPORT_DEMO_HS_WHITE = {ColorMode.HS, ColorMode.WHITE}
+
+MOVE_INTERVAL = timedelta(seconds=0.5)
+DEFAULT_SWEEP_TIME = 5.0
 
 
 async def async_setup_entry(
@@ -64,6 +69,7 @@ async def async_setup_entry(
                 state=True,
                 supported_color_modes={ColorMode.RGBW},
                 unique_id="light_4",
+                brightness_move=True,
             ),
             DemoLight(
                 device_name="Living Room RGBWW Lights",
@@ -93,6 +99,8 @@ class DemoLight(LightEntity):
     _attr_max_color_temp_kelvin = DEFAULT_MAX_KELVIN
     _attr_min_color_temp_kelvin = DEFAULT_MIN_KELVIN
 
+    _unsub_brightness_move: CALLBACK_TYPE | None = None
+
     def __init__(
         self,
         unique_id: str,
@@ -107,6 +115,7 @@ class DemoLight(LightEntity):
         rgbww_color: tuple[int, int, int, int, int] | None = None,
         supported_color_modes: set[ColorMode] | None = None,
         translation_key: str | None = None,
+        brightness_move: bool = False,
     ) -> None:
         """Initialize the light."""
         self._attr_translation_key = translation_key
@@ -132,6 +141,8 @@ class DemoLight(LightEntity):
         self._attr_supported_color_modes = supported_color_modes
         if self._attr_effect_list is not None:
             self._attr_supported_features |= LightEntityFeature.EFFECT
+        if brightness_move:
+            self._attr_supported_features |= LightEntityFeature.BRIGHTNESS_MOVE
         self._attr_device_info = DeviceInfo(
             identifiers={
                 # Serial numbers are unique identifiers within a specific domain
@@ -151,6 +162,7 @@ class DemoLight(LightEntity):
     @override
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn the light on."""
+        self._stop_brightness_move()
         self._attr_is_on = True
 
         if LightServiceArgument.BRIGHTNESS in kwargs:
@@ -188,8 +200,65 @@ class DemoLight(LightEntity):
     @override
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Turn the light off."""
+        self._stop_brightness_move()
         self._attr_is_on = False
 
         # As we have disabled polling, we need to inform
         # Home Assistant about updates in our state ourselves.
         self.async_write_ha_state()
+
+    @override
+    async def async_brightness_up(self, sweep_time: float | None = None) -> None:
+        """Start raising the brightness."""
+        if not self.is_on:
+            self._attr_is_on = True
+            self._attr_brightness = 1
+        self._start_brightness_move(255, sweep_time)
+
+    @override
+    async def async_brightness_down(self, sweep_time: float | None = None) -> None:
+        """Start lowering the brightness."""
+        if self.is_on:
+            self._start_brightness_move(1, sweep_time)
+
+    @override
+    async def async_brightness_stop(self) -> None:
+        """Stop raising or lowering the brightness."""
+        self._stop_brightness_move()
+
+    @override
+    async def async_will_remove_from_hass(self) -> None:
+        """Stop a running brightness move."""
+        self._stop_brightness_move()
+
+    @callback
+    def _start_brightness_move(self, target: int, sweep_time: float | None) -> None:
+        """Move the brightness towards the target in regular steps."""
+        self._stop_brightness_move()
+        assert self.brightness is not None
+        level = float(self.brightness)
+        step = 254 * MOVE_INTERVAL.total_seconds() / (sweep_time or DEFAULT_SWEEP_TIME)
+
+        @callback
+        def _move(now: datetime) -> None:
+            nonlocal level
+            if target > level:
+                level = min(level + step, target)
+            else:
+                level = max(level - step, target)
+            self._attr_brightness = round(level)
+            if level == target:
+                self._stop_brightness_move()
+            self.async_write_ha_state()
+
+        self._unsub_brightness_move = async_track_time_interval(
+            self.hass, _move, MOVE_INTERVAL
+        )
+        self.async_write_ha_state()
+
+    @callback
+    def _stop_brightness_move(self) -> None:
+        """Cancel a running brightness move."""
+        if self._unsub_brightness_move is not None:
+            self._unsub_brightness_move()
+            self._unsub_brightness_move = None

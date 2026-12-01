@@ -52,6 +52,7 @@ class LightEntityFeature(IntFlag):
     EFFECT = 4
     FLASH = 8
     TRANSITION = 32
+    BRIGHTNESS_MOVE = 128
 
 
 class ColorMode(StrEnum):
@@ -159,11 +160,15 @@ VALID_BRIGHTNESS_STEP_PCT = probatio.All(
     probatio.Coerce(float), probatio.Clamp(min=-100, max=100)
 )
 VALID_FLASH = probatio.In([FLASH_SHORT, FLASH_LONG])
+VALID_SWEEP_TIME = probatio.All(probatio.Coerce(float), probatio.Range(min=1, max=300))
 
 
 class LightService(StrEnum):
     """Store keys for light services."""
 
+    BRIGHTNESS_DOWN = "brightness_down"
+    BRIGHTNESS_STOP = "brightness_stop"
+    BRIGHTNESS_UP = "brightness_up"
     TOGGLE = "toggle"
     TURN_OFF = "turn_off"
     TURN_ON = "turn_on"
@@ -185,6 +190,7 @@ class LightServiceArgument(StrEnum):
     RGB_COLOR = "rgb_color"
     RGBW_COLOR = "rgbw_color"
     RGBWW_COLOR = "rgbww_color"
+    SWEEP_TIME = "sweep_time"
     TRANSITION = "transition"
     WHITE = "white"
     XY_COLOR = "xy_color"
@@ -240,4 +246,8 @@ LIGHT_TURN_ON_SCHEMA: VolDictType = {
 LIGHT_TURN_OFF_SCHEMA: VolDictType = {
     LightServiceArgument.TRANSITION: VALID_TRANSITION,
     LightServiceArgument.FLASH: VALID_FLASH,
+}
+
+LIGHT_BRIGHTNESS_MOVE_SCHEMA: VolDictType = {
+    LightServiceArgument.SWEEP_TIME: VALID_SWEEP_TIME,
 }

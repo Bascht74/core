@@ -23,7 +23,11 @@ from homeassistant.const import (
     TargetKey,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError, Unauthorized
+from homeassistant.exceptions import (
+    HomeAssistantError,
+    ServiceNotSupported,
+    Unauthorized,
+)
 from homeassistant.setup import async_setup_component
 from homeassistant.util import color as color_util
 
@@ -2670,3 +2674,115 @@ def test_report_invalid_color_modes(
         raised_error = str(err)
     expected_error = "sets invalid supported color modes"
     assert (expected_error in raised_error) is error_expected
+
+
+@pytest.fixture
+async def movable_light(hass: HomeAssistant) -> MockLight:
+    """Set up one light which can move its brightness."""
+    entity = MockLight("movable", STATE_ON, {light.ColorMode.BRIGHTNESS})
+    entity.supported_features = light.LightEntityFeature.BRIGHTNESS_MOVE
+    entity.brightness_up = MagicMock()
+    entity.brightness_down = MagicMock()
+    entity.brightness_stop = MagicMock()
+    setup_test_component_platform(hass, light.DOMAIN, [entity])
+    assert await async_setup_component(
+        hass, light.DOMAIN, {light.DOMAIN: {"platform": "test"}}
+    )
+    await hass.async_block_till_done()
+    return entity
+
+
+@pytest.mark.parametrize(
+    "service",
+    [light.LightService.BRIGHTNESS_UP, light.LightService.BRIGHTNESS_DOWN],
+)
+@pytest.mark.parametrize(
+    ("data", "sweep_time"),
+    [({}, None), ({"sweep_time": 5}, 5.0)],
+)
+async def test_brightness_move_actions(
+    hass: HomeAssistant,
+    movable_light: MockLight,
+    service: light.LightService,
+    data: dict[str, int],
+    sweep_time: float | None,
+) -> None:
+    """Test the brightness move actions pass the sweep time to the light."""
+    await hass.services.async_call(
+        light.DOMAIN,
+        service,
+        {"entity_id": movable_light.entity_id, **data},
+        blocking=True,
+    )
+    getattr(movable_light, service).assert_called_once_with(sweep_time)
+
+
+async def test_brightness_stop_action(
+    hass: HomeAssistant, movable_light: MockLight
+) -> None:
+    """Test the brightness stop action reaches the light."""
+    await hass.services.async_call(
+        light.DOMAIN,
+        light.LightService.BRIGHTNESS_STOP,
+        {"entity_id": movable_light.entity_id},
+        blocking=True,
+    )
+    movable_light.brightness_stop.assert_called_once_with()
+
+
+@pytest.mark.parametrize("sweep_time", [0, 0.5, 301, "fast"])
+async def test_brightness_move_invalid_sweep_time(
+    hass: HomeAssistant, movable_light: MockLight, sweep_time: float | str
+) -> None:
+    """Test a sweep time outside of the allowed range is rejected."""
+    with pytest.raises(probatio.Invalid):
+        await hass.services.async_call(
+            light.DOMAIN,
+            light.LightService.BRIGHTNESS_UP,
+            {"entity_id": movable_light.entity_id, "sweep_time": sweep_time},
+            blocking=True,
+        )
+    movable_light.brightness_up.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "service",
+    [
+        light.LightService.BRIGHTNESS_UP,
+        light.LightService.BRIGHTNESS_DOWN,
+        light.LightService.BRIGHTNESS_STOP,
+    ],
+)
+async def test_brightness_move_unsupported_light(
+    hass: HomeAssistant,
+    mock_light_entities: list[MockLight],
+    service: light.LightService,
+) -> None:
+    """Test a light without the feature rejects the brightness move actions."""
+    setup_test_component_platform(hass, light.DOMAIN, mock_light_entities)
+    assert await async_setup_component(
+        hass, light.DOMAIN, {light.DOMAIN: {"platform": "test"}}
+    )
+    await hass.async_block_till_done()
+
+    with pytest.raises(ServiceNotSupported):
+        await hass.services.async_call(
+            light.DOMAIN,
+            service,
+            {"entity_id": mock_light_entities[0].entity_id},
+            blocking=True,
+        )
+
+
+@pytest.mark.parametrize(
+    "method", ["brightness_up", "brightness_down", "brightness_stop"]
+)
+async def test_brightness_move_not_implemented(
+    hass: HomeAssistant, method: str
+) -> None:
+    """Test a light has to implement the brightness move methods itself."""
+    entity = light.LightEntity()
+    entity.hass = hass
+
+    with pytest.raises(NotImplementedError):
+        await getattr(entity, f"async_{method}")()

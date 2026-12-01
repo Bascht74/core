@@ -11,8 +11,10 @@ from homeassistant.helpers.typing import VolDictType
 
 from .const import (
     DATA_COMPONENT,
+    LIGHT_BRIGHTNESS_MOVE_SCHEMA,
     LIGHT_TURN_OFF_SCHEMA,
     LIGHT_TURN_ON_SCHEMA,
+    LightEntityFeature,
     LightService,
     LightServiceArgument,
 )
@@ -101,4 +103,25 @@ def async_setup_services(hass: HomeAssistant) -> None:
             partial(_preprocess_data, hass),
         ),
         _async_handle_toggle_service,
+    )
+
+    component.async_register_entity_service(
+        LightService.BRIGHTNESS_UP,
+        LIGHT_BRIGHTNESS_MOVE_SCHEMA,
+        "async_brightness_up",
+        [LightEntityFeature.BRIGHTNESS_MOVE],
+    )
+
+    component.async_register_entity_service(
+        LightService.BRIGHTNESS_DOWN,
+        LIGHT_BRIGHTNESS_MOVE_SCHEMA,
+        "async_brightness_down",
+        [LightEntityFeature.BRIGHTNESS_MOVE],
+    )
+
+    component.async_register_entity_service(
+        LightService.BRIGHTNESS_STOP,
+        None,
+        "async_brightness_stop",
+        [LightEntityFeature.BRIGHTNESS_MOVE],
     )
