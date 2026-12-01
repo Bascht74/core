@@ -2693,8 +2693,11 @@ async def movable_light(hass: HomeAssistant) -> MockLight:
 
 
 @pytest.mark.parametrize(
-    "service",
-    [light.LightService.BRIGHTNESS_UP, light.LightService.BRIGHTNESS_DOWN],
+    ("service", "method"),
+    [
+        (light.LightService.BRIGHTNESS_UP, "brightness_up"),
+        (light.LightService.BRIGHTNESS_DOWN, "brightness_down"),
+    ],
 )
 @pytest.mark.parametrize(
     ("data", "sweep_time"),
@@ -2704,6 +2707,7 @@ async def test_brightness_move_actions(
     hass: HomeAssistant,
     movable_light: MockLight,
     service: light.LightService,
+    method: str,
     data: dict[str, int],
     sweep_time: float | None,
 ) -> None:
@@ -2714,7 +2718,7 @@ async def test_brightness_move_actions(
         {"entity_id": movable_light.entity_id, **data},
         blocking=True,
     )
-    getattr(movable_light, service).assert_called_once_with(sweep_time)
+    getattr(movable_light, method).assert_called_once_with(sweep_time)
 
 
 async def test_brightness_stop_action(

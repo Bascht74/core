@@ -188,7 +188,7 @@ async def test_brightness_up_until_stopped(
 
     await _call(hass, LightService.BRIGHTNESS_UP, sweep_time=10)
     await _wait(hass, freezer, 2)
-    # A fifth of the sweep time, so a fifth of the range
+    # 2 s of a 10 s sweep over the range 1..255: 100 + 254 * 2 / 10 = 150.8, rounded 151
     assert _brightness(hass) == 151
 
     await _call(hass, LightService.BRIGHTNESS_STOP)
@@ -203,7 +203,11 @@ async def test_brightness_up_ends_at_maximum(
     await _call(hass, LightService.TURN_ON, brightness=200)
 
     await _call(hass, LightService.BRIGHTNESS_UP)
-    await _wait(hass, freezer, 5)
+    await _wait(hass, freezer, 1)
+    # The default sweep time is 5 s: 200 + 254 * 1 / 5 = 250.8, rounded 251
+    assert _brightness(hass) == 251
+
+    await _wait(hass, freezer, 4)
     assert _brightness(hass) == 255
 
 
@@ -216,6 +220,10 @@ async def test_brightness_up_turns_light_on(
     await _call(hass, LightService.BRIGHTNESS_UP, sweep_time=10)
     assert hass.states.get(ENTITY_MOVE_LIGHT).state == STATE_ON
     assert _brightness(hass) == 1
+
+    await _wait(hass, freezer, 1)
+    # 1 s of a 10 s sweep: 1 + 254 * 1 / 10 = 26.4, rounded 26
+    assert _brightness(hass) == 26
 
 
 async def test_brightness_down_ends_at_minimum(
@@ -255,6 +263,7 @@ async def test_brightness_direction_change(
     await _wait(hass, freezer, 2)
     await _call(hass, LightService.BRIGHTNESS_DOWN, sweep_time=10)
     await _wait(hass, freezer, 1)
+    # Down from the rounded 151: 151 - 254 * 1 / 10 = 125.6, rounded 126
     assert _brightness(hass) == 126
 
     # Nothing keeps moving: one stop ends the only running move
